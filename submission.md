@@ -99,3 +99,15 @@ The precise version names the exact function, explains what it returns vs. what 
 4. **The root cause:** `datetime.weekday()` returns 6 for Sunday. The streak increment condition was guarded by `days_since_last == 1 and today.weekday() != 6` so on Sundays, the condition was False even though the user listened on the app that Saturday, resetting the streak to 1. 
 
 5. **My fix and side-effect check:** I removed the `and today.weekday() != 6` clause so the branch became `elif days_since_last == 1`. Then, I reran `pytest tests/test_streaks.py` and confirmed first-listen, same-day, and multi-day-gap cases still behave correctly.
+
+### Fix B
+
+1. **Issue number and title:** Issue 2. Friends Listening Now shows people from yesterday
+
+2. **How I reproduced it:** Ran `seed_data.py` and called `GET /feed/listening-now/<nova_id>`. Friends whose most recent listen was several hours ago still appeared, alongside the ones from 10–20 minutes ago.
+
+3. **How I found the root cause:** My navigation path and the files I looked at are: `routes/feed.py` -> `listening_now` -> `services/feed_service.py` -> `get_friends_listening_now`. Through the SQL filter `listened_at >= cutoff`, I looked at how `cutoff` is derived and examined the `RECENT_THRESHOLD` constant. I cross-checked against `seed_data.py`, whose comments state recent = past 30 minutes, and older events (2+ hours) should be excluded.
+
+4. **The root cause:** `RECENT_THRESHOLD` was set to `timedelta(hours=24)`, so cutoff was 24 hours in the past. Any listen within the last day satisfied `listened_at >= cutoff` and appeared in a feed that is supposed to show only who's listening right now. Events from hours earlier ("yesterday") were therefore wrongly included.
+
+5. **My fix and side-effect check:** Changed `RECENT_THRESHOLD` to `timedelta(minutes=30)`, matching the intended window documented in the seed data file. Re-seeded and confirmed only the sub-30-minute events appear. Verified get_activity_feed is unaffected because it intentionally applies no recency filter.
