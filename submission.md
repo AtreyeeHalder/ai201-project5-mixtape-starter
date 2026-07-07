@@ -4,6 +4,17 @@
 
 <!--how you used AI tools during codebase navigation and debugging, what they helped you understand, and where you verified or overrode their output-->
 
+I used Claude Code in this project, mostly for explaining the codebase and helping me write the README in a professional format. I asked it to explain what code did and why a given line was wrong, then verified each claim myself by reading the code, the seed data, and by running the tests.
+
+**Where AI helped:**
+- **Issue 1 (streak):** It explained that `weekday()` returns 6 for Sunday, so consecutive-day listens on Sundays fell through to the reset branch. I asked whether changing `6` to `7` would work, and it explained that `weekday()` never returns 7, so that "fix" is dead code that passes tests by accident.
+- **Issue 5 (playlist):** When I asked whether `[::-1]` would work instead, it caught that reversing the list would pass the count test but fail the ordering test, so I found that the correct fix is to remove the slice, not replace it.
+
+**Where I had to verify or override it:**
+- **Issue 3 (search duplicates):** It confidently claimed the `outerjoin(song_tags)` caused a 3-tag song to return 3 duplicate rows. I ran `pytest tests/test_search.py` and the seed script: **all five tests passed against the unmodified code, and search returned exactly one result.** Investigating, I found that the code uses SQLAlchemy's legacy `db.session.query(Song).all()` API, which deduplicates ORM entities by primary-key identity, so the join never produces visible duplicates in SQLAlchemy 2.0. The planted bug simply doesn't reproduce here. Because the assignment requires reproducing a bug before fixing it, I dropped Issue 3 and documented Issue 5 instead. This showed me the importance of needing to verify rather than blindly trusting the AI's explanation.
+
+Overall, the AI was a strong tool for orientation and for explaining unfamiliar syntax, but it was overconfident about runtime behavior it hadn't observed. Running the tests was what separated the real bugs from the plausible-sounding ones.
+
 
 
 ## Codebase Map
@@ -123,3 +134,13 @@ The precise version names the exact function, explains what it returns vs. what 
 4. **The root cause:** The return statement sliced the query result with [:-1], which in Python excludes the last element of a list. Because the songs were ordered ascending by position, this always dropped the highest-position (most recently added) song.
 
 5. **My fix and side-effect check:** Changed `songs[:-1]` to `songs` so all songs are included. Re-ran `tests/test_playlists.py`. All tests pass, confirming both the correct count and position ordering. Verified the ordering clause and the other functions in the file were unaffected.
+
+### Fix D
+
+1. **Issue number and title:** Issue 3. The same song keeps showing up twice in search
+
+2. **This is no longer a reproducible issue:** I investigated this issue but could not reproduce it, so I did not commit a fix for it. To confirm, I ran `pytest tests/test_search.py` and the seed script; all five search tests passed against the unmodified code, and searching for a 3-tag song ("Crown Heights Anthem") returned exactly one result. The root cause of the non-reproduction is that `requirements.txt` pins `sqlalchemy>=2.0.0` and the code uses the legacy `db.session.query(Song).all()` API, which deduplicates ORM entities by primary-key identity before returning them. So even though the join produces 3 raw rows, the ORM collapses them back to one `Song` object and no duplicate ever reaches `to_dict()`.
+
+## `git log --oneline` Screenshot
+
+![git log --oneline Screenshot with three fix commits](image.png)
