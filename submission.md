@@ -111,3 +111,15 @@ The precise version names the exact function, explains what it returns vs. what 
 4. **The root cause:** `RECENT_THRESHOLD` was set to `timedelta(hours=24)`, so cutoff was 24 hours in the past. Any listen within the last day satisfied `listened_at >= cutoff` and appeared in a feed that is supposed to show only who's listening right now. Events from hours earlier ("yesterday") were therefore wrongly included.
 
 5. **My fix and side-effect check:** Changed `RECENT_THRESHOLD` to `timedelta(minutes=30)`, matching the intended window documented in the seed data file. Re-seeded and confirmed only the sub-30-minute events appear. Verified get_activity_feed is unaffected because it intentionally applies no recency filter.
+
+### Fix C
+
+1. **Issue number and title:** Issue 5. The last song in a playlist never shows up
+
+2. **How I reproduced it:** I ran `pytest tests/test_playlists.py`, as a result of which `test_playlist_returns_all_songs` and `test_playlist_returns_songs_in_order` failed; a 5-song playlist returned only 4 songs, with "Track 5" (the last position) missing.
+
+3. **How I found the root cause:** Traced `routes/playlists.py` -> `get_songs` -> `services/playlist_service.py` -> `get_playlist_songs`. The query correctly selects and orders all entries, so I looked at how the result was used and saw the list comprehension iterating over `songs[:-1]` instead of just `songs`. the `[:-1]` slice always excludes the last element of the list.
+
+4. **The root cause:** The return statement sliced the query result with [:-1], which in Python excludes the last element of a list. Because the songs were ordered ascending by position, this always dropped the highest-position (most recently added) song.
+
+5. **My fix and side-effect check:** Changed `songs[:-1]` to `songs` so all songs are included. Re-ran `tests/test_playlists.py`. All tests pass, confirming both the correct count and position ordering. Verified the ordering clause and the other functions in the file were unaffected.
