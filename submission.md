@@ -53,7 +53,7 @@ Notable model detail: `playlist_entries` is not a plain join table. It carries e
 
 **Service files:**
 - `streak_service.py`: `record_listening_event` (writes a `ListeningEvent`, then updates the streak) and the core `update_listening_streak` day-math. Streak rules: first listen → 1; same day → no change; consecutive day → +1; gap → reset to 1.
-- `feed_service.py`: `get_friends_listening_now` (friends' listens within a 24h `RECENT_THRESHOLD`, deduped to one most-recent song per friend) and `get_activity_feed` (most recent N events, no time filter).
+- `feed_service.py`: `get_friends_listening_now` (friends' listens within a recent-time window defined by the `RECENT_THRESHOLD` constant, deduped to one most-recent song per friend) and `get_activity_feed` (most recent N events, no time filter).
 - `search_service.py`: `search_songs` (case-insensitive `ilike` match on title OR artist, with a join to tags) and `get_song`.
 - `notification_service.py`: owns `create_notification` plus `rate_song` and `add_to_playlist`. **Notifications and ratings live in the same service** because rating/adding a song is what triggers a notification to the song's original sharer.
 - `playlist_service.py`: create, `get_playlist_songs` (ordered by `position`), get metadata, get user's playlists.
